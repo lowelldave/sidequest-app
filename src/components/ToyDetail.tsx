@@ -10,6 +10,7 @@ import { ImageCarousel } from "./images";
 import { toast } from "./toast";
 import { AvailabilityBadge, NotForSaleBadge, StockBadge } from "./toy-parts";
 import { ToyForm } from "./ToyForm";
+import { ToyHistory } from "./ToyHistory";
 import { Badge, Button, Modal, ModalActions, QUALITY_TONE } from "./ui";
 
 /**
@@ -123,6 +124,8 @@ export function ToyDetail({
               )}
             </div>
           </div>
+
+          <ToyHistory toyId={toy.id} currency={currency} />
 
           {(can("inventory.delete") || can("inventory.edit")) && (
             <ModalActions

@@ -23,12 +23,13 @@ import {
 } from "@/lib/types";
 import { FilterPanel } from "./FilterPanel";
 import { ImportToys } from "./ImportToys";
+import { MultiSelect } from "./MultiSelect";
 import { Pagination, usePagination } from "./Pagination";
 import { ToyCover } from "./images";
 import { ToyDetail } from "./ToyDetail";
 import { ToyForm } from "./ToyForm";
 import { AvailabilityBadge, NotForSaleBadge, QualityBadges, StockBadge, costRange, priceText } from "./toy-parts";
-import { Button, Chip, EmptyState, Field, Modal, PageHeader, inputCls } from "./ui";
+import { Button, EmptyState, Field, Modal, PageHeader, inputCls } from "./ui";
 import { ShopLoading } from "./status";
 
 const SORTS = {
@@ -49,10 +50,6 @@ const SORTERS: Record<Sort, (a: Toy, b: Toy) => number> = {
   "stock-asc": (a, b) => totalStock(a) - totalStock(b),
   "stock-desc": (a, b) => totalStock(b) - totalStock(a),
 };
-
-function toggle<T>(list: T[], value: T): T[] {
-  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-}
 
 export function Inventory() {
   const data = useShop();
@@ -160,8 +157,9 @@ function InventoryView({ data }: { data: ShopData }) {
           ).length
         }
       >
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
-          <Field label="Search" className="col-span-2">
+        {/* Two short rows on a wide screen; the three multi-choice filters are dropdowns with checkboxes. */}
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-12">
+          <Field label="Search" className="col-span-2 xl:col-span-4">
             <input
               type="search"
               className={inputCls}
@@ -170,7 +168,28 @@ function InventoryView({ data }: { data: ShopData }) {
               onChange={(e) => setQuery(e.target.value)}
             />
           </Field>
-          <Field label="Stock">
+          <MultiSelect
+            label="Category"
+            className="xl:col-span-2"
+            options={CATEGORIES.map((c) => ({ value: c, label: `${CATEGORY_EMOJI[c]} ${c}` }))}
+            value={categories}
+            onChange={setCategories}
+          />
+          <MultiSelect
+            label="Availability"
+            className="xl:col-span-2"
+            options={AVAILABILITIES.map((a) => ({ value: a, label: AVAILABILITY_LABEL[a] }))}
+            value={availabilities}
+            onChange={setAvailabilities}
+          />
+          <MultiSelect
+            label="Quality"
+            className="xl:col-span-2"
+            options={QUALITIES.map((x) => ({ value: x, label: x }))}
+            value={qualities}
+            onChange={setQualities}
+          />
+          <Field label="Stock" className="xl:col-span-2">
             <select
               className={inputCls}
               value={stock}
@@ -182,7 +201,7 @@ function InventoryView({ data }: { data: ShopData }) {
               <option value="out">Out of stock</option>
             </select>
           </Field>
-          <Field label="Sale status">
+          <Field label="Sale status" className="xl:col-span-3">
             <select
               className={inputCls}
               value={saleFilter}
@@ -193,7 +212,7 @@ function InventoryView({ data }: { data: ShopData }) {
               <option value="not-sale">Not for sale</option>
             </select>
           </Field>
-          <Field label="Min price">
+          <Field label="Min price" className="xl:col-span-3">
             <input
               type="number"
               min="0"
@@ -205,7 +224,7 @@ function InventoryView({ data }: { data: ShopData }) {
               onChange={(e) => setMinPrice(e.target.value)}
             />
           </Field>
-          <Field label="Max price">
+          <Field label="Max price" className="xl:col-span-3">
             <input
               type="number"
               min="0"
@@ -217,7 +236,7 @@ function InventoryView({ data }: { data: ShopData }) {
               onChange={(e) => setMaxPrice(e.target.value)}
             />
           </Field>
-          <Field label="Sort by">
+          <Field label="Sort by" className="xl:col-span-3">
             <select className={inputCls} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
               {Object.entries(SORTS).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -226,52 +245,6 @@ function InventoryView({ data }: { data: ShopData }) {
               ))}
             </select>
           </Field>
-        </div>
-
-        <div className="mt-4">
-          <p className="mb-1.5 text-xs font-medium text-muted">Category</p>
-          <div className="flex flex-wrap gap-2">
-            {CATEGORIES.map((c) => (
-              <Chip
-                key={c}
-                active={categories.includes(c)}
-                onClick={() => setCategories(toggle(categories, c))}
-              >
-                <span aria-hidden="true">{CATEGORY_EMOJI[c]} </span>
-                {c}
-              </Chip>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-3">
-          <p className="mb-1.5 text-xs font-medium text-muted">Availability</p>
-          <div className="flex flex-wrap gap-2">
-            {AVAILABILITIES.map((a) => (
-              <Chip
-                key={a}
-                active={availabilities.includes(a)}
-                onClick={() => setAvailabilities(toggle(availabilities, a))}
-              >
-                {AVAILABILITY_LABEL[a]}
-              </Chip>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-3">
-          <p className="mb-1.5 text-xs font-medium text-muted">Quality</p>
-          <div className="flex flex-wrap gap-2">
-            {QUALITIES.map((qual) => (
-              <Chip
-                key={qual}
-                active={qualities.includes(qual)}
-                onClick={() => setQualities(toggle(qualities, qual))}
-              >
-                {qual}
-              </Chip>
-            ))}
-          </div>
         </div>
       </FilterPanel>
 
