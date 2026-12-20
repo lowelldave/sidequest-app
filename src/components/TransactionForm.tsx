@@ -72,6 +72,7 @@ export function TransactionForm({
   const [type, setType] = useState<TransactionType>("sale");
   const [lines, setLines] = useState<Line[]>(() => [newLine()]);
   const [deliveryCost, setDeliveryCost] = useState("");
+  const [discount, setDiscount] = useState("");
   const [error, setError] = useState<string | null>(null);
   // Set while the "add a toy to the inventory" dialog is open: which line asked, and the typed name.
   const [adding, setAdding] = useState<{ lineKey: string; name: string } | null>(null);
@@ -122,6 +123,9 @@ export function TransactionForm({
   const subtotal = shown.reduce((sum, l) => sum + num(l.quantity) * num(l.unitPrice), 0);
   const totalUnits = shown.reduce((sum, l) => sum + Math.max(0, num(l.quantity)), 0);
   const grandTotal = subtotal + shares.reduce((a, b) => a + b, 0);
+  // ---- Totals (sale) ----
+  const discountAmount = num(discount);
+  const saleTotal = Math.max(0, subtotal - discountAmount);
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -163,6 +167,7 @@ export function TransactionForm({
         date,
         payment,
         note,
+        discount: discountAmount,
         lines: lines.map((l) => ({
           toyId: l.toyId,
           quality: l.quality,
@@ -179,8 +184,8 @@ export function TransactionForm({
         tone: "success",
         title: "Sale recorded",
         message: only
-          ? `${only.quantity} × ${toyOf(only)?.name ?? "toy"} (${only.quality}) · ${money(subtotal, currency)}`
-          : `${lines.length} toys · ${totalUnits} units · ${money(subtotal, currency)}`,
+          ? `${only.quantity} × ${toyOf(only)?.name ?? "toy"} (${only.quality}) · ${money(saleTotal, currency)}`
+          : `${lines.length} toys · ${totalUnits} units · ${money(saleTotal, currency)}`,
       });
       onClose();
       return;
@@ -289,6 +294,27 @@ export function TransactionForm({
           </Field>
         )}
 
+        {type === "sale" && (
+          <Field label="Discount amount" className="col-span-2">
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              className={inputCls}
+              placeholder="0.00"
+              value={discount}
+              onChange={(e) => {
+                setDiscount(e.target.value);
+                setError(null);
+              }}
+            />
+            <span className="mt-1 block text-xs text-muted">
+              Taken off the whole sale{shown.length > 1 ? " and shared across the toys by price" : ""}.
+            </span>
+          </Field>
+        )}
+
         <Field label="Date">
           <input name="date" type="date" className={inputCls} defaultValue={todayISO()} required />
         </Field>
@@ -326,17 +352,31 @@ export function TransactionForm({
             </div>
           </dl>
         ) : type === "sale" ? (
-          <p className="col-span-2 flex justify-between rounded-lg bg-surface-2 px-3 py-2 text-sm">
-            <span className="text-muted">
-              {shown.length > 1 && (
-                <>
-                  {shown.length} toys, {totalUnits} {totalUnits === 1 ? "unit" : "units"} ·{" "}
-                </>
-              )}
-              Money in · stock decreases
-            </span>
-            <span className="font-semibold tabular-nums">{money(subtotal, currency)}</span>
-          </p>
+          <dl className="col-span-2 space-y-1 rounded-lg bg-surface-2 px-3 py-2 text-sm">
+            {discountAmount > 0 && (
+              <>
+                <div className="flex justify-between">
+                  <dt className="text-muted">Subtotal</dt>
+                  <dd className="tabular-nums">{money(subtotal, currency)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted">Discount</dt>
+                  <dd className="tabular-nums">−{money(discountAmount, currency)}</dd>
+                </div>
+              </>
+            )}
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted">
+                {shown.length > 1 && (
+                  <>
+                    {shown.length} toys, {totalUnits} {totalUnits === 1 ? "unit" : "units"} ·{" "}
+                  </>
+                )}
+                Money in · stock decreases
+              </dt>
+              <dd className="font-semibold tabular-nums">{money(saleTotal, currency)}</dd>
+            </div>
+          </dl>
         ) : (
           <p className="col-span-2 flex justify-between rounded-lg bg-surface-2 px-3 py-2 text-sm">
             <span className="text-muted">

@@ -33,3 +33,15 @@ export function allocateDelivery(quantities: number[], deliveryCost: number): nu
   }
   return shares.map((c) => c / 100);
 }
+
+/**
+ * Splits a sale's discount between its lines in proportion to what each is worth, so
+ * no line is discounted below zero and the shares add up to exactly the discount.
+ */
+export function allocateDiscount(lineTotals: number[], discount: number): number[] {
+  // Same rounding as a delivery cost, weighted by each line's value in cents.
+  return allocateDelivery(
+    lineTotals.map((t) => Math.round(t * 100)),
+    discount,
+  );
+}

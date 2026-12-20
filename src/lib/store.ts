@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { displayName, getAccount, savePreferences, subscribeAccount } from "./account";
 import { removeImages } from "./images";
-import { allocateDelivery } from "./restock";
+import { allocateDelivery, allocateDiscount } from "./restock";
 import { createSeed } from "./seed";
 import { getShopSettings, subscribeShopSettings } from "./shop";
 import { getSupabase } from "./supabase/client";
@@ -171,6 +171,7 @@ type TransactionRow = {
   payment: PaymentMethod;
   note: string;
   delivery: number | null;
+  discount: number | null;
   batch_id: string | null;
   recorded_by: string | null;
 };
@@ -225,6 +226,7 @@ function toTransaction(row: TransactionRow): Transaction {
     note: row.note,
     recordedBy: row.recorded_by ?? "",
     ...(Number(row.delivery) > 0 ? { delivery: Number(row.delivery) } : {}),
+    ...(Number(row.discount) > 0 ? { discount: Number(row.discount) } : {}),
     ...(row.batch_id ? { batchId: row.batch_id } : {}),
   };
 }
@@ -612,6 +614,8 @@ export type SaleInput = {
   date: string;
   payment: Transaction["payment"];
   note: string;
+  /** Taken off the whole sale; shared across the lines by their value. */
+  discount: number;
   lines: { toyId: string; quality: Quality; quantity: number; unitPrice: number }[];
 };
 
@@ -648,9 +652,15 @@ export function addSale(input: SaleInput): string | null {
     seen.add(key);
   }
 
+  const lineTotals = input.lines.map((l) => round2(l.quantity * l.unitPrice));
+  const subtotal = round2(lineTotals.reduce((a, b) => a + b, 0));
+  if (!(input.discount >= 0) || !Number.isFinite(input.discount)) return "Discount can't be negative.";
+  if (input.discount > subtotal) return "The discount can't be more than the sale.";
+  const discounts = allocateDiscount(lineTotals, input.discount);
+
   // A one-toy sale stays a plain transaction, as before.
   const batchId = input.lines.length > 1 ? crypto.randomUUID() : undefined;
-  const transactions: Transaction[] = input.lines.map((line) => {
+  const transactions: Transaction[] = input.lines.map((line, i) => {
     const toy = s.toys.find((t) => t.id === line.toyId)!;
     return {
       id: crypto.randomUUID(),
@@ -661,7 +671,8 @@ export function addSale(input: SaleInput): string | null {
       quality: line.quality,
       quantity: line.quantity,
       unitPrice: line.unitPrice,
-      amount: round2(line.quantity * line.unitPrice),
+      amount: round2(lineTotals[i] - discounts[i]),
+      ...(discounts[i] > 0 ? { discount: discounts[i] } : {}),
       payment: input.payment,
       note: input.note,
       recordedBy: whoIsRecording(),
@@ -685,6 +696,7 @@ export function addSale(input: SaleInput): string | null {
           quality: tx.quality,
           quantity: tx.quantity,
           unit_price: tx.unitPrice,
+          discount: tx.discount ?? 0,
           payment: tx.payment,
           note: tx.note,
         })),
@@ -777,6 +789,7 @@ function seedRows(seed: ShopData): DataRows {
       quantity: tx.quantity,
       unit_price: tx.unitPrice,
       delivery: tx.delivery ?? 0,
+      discount: tx.discount ?? 0,
       amount: tx.amount,
       payment: tx.payment,
       note: tx.note,
