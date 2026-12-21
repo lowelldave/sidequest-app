@@ -394,6 +394,10 @@ function TransactionDetails({
   const total = group.reduce((a, t) => a + t.amount, 0);
   const delivery = group.reduce((a, t) => a + (t.delivery ?? 0), 0);
   const hasDelivery = delivery > 0;
+  const discount = group.reduce((a, t) => a + (t.discount ?? 0), 0);
+  const hasDiscount = discount > 0;
+  /** A line's amount before its share of the discount. */
+  const gross = (t: Transaction) => t.amount + (t.discount ?? 0);
   const moneyIn = selected.type === "sale";
   const priceLabel = selected.type === "restock" ? "Unit cost" : "Unit price";
 
@@ -448,7 +452,7 @@ function TransactionDetails({
                       <Badge tone={QUALITY_TONE[t.quality]}>{t.quality}</Badge>
                     </div>
                   </div>
-                  <p className="shrink-0 font-semibold tabular-nums">{money(t.amount, currency)}</p>
+                  <p className="shrink-0 font-semibold tabular-nums">{money(gross(t), currency)}</p>
                 </div>
                 <p className="mt-2 text-xs text-muted tabular-nums">
                   {t.quantity} × {money(t.unitPrice, currency)}
@@ -477,6 +481,18 @@ function TransactionDetails({
                 <div className="flex justify-between text-muted">
                   <dt>Delivery</dt>
                   <dd className="tabular-nums">{money(delivery, currency)}</dd>
+                </div>
+              </>
+            )}
+            {hasDiscount && (
+              <>
+                <div className="flex justify-between text-muted">
+                  <dt>Subtotal</dt>
+                  <dd className="tabular-nums">{money(total + discount, currency)}</dd>
+                </div>
+                <div className="flex justify-between text-muted">
+                  <dt>Discount</dt>
+                  <dd className="tabular-nums">−{money(discount, currency)}</dd>
                 </div>
               </>
             )}
@@ -520,7 +536,7 @@ function TransactionDetails({
                       {money(t.delivery ?? 0, currency)}
                     </td>
                   )}
-                  <td className="px-3 py-2 text-right font-medium tabular-nums">{money(t.amount, currency)}</td>
+                  <td className="px-3 py-2 text-right font-medium tabular-nums">{money(gross(t), currency)}</td>
                   {canDelete && several && (
                     <td className="px-2 py-1 text-right">
                       <Button
@@ -546,6 +562,24 @@ function TransactionDetails({
                   <td />
                   {canDelete && several && <td />}
                 </tr>
+              )}
+              {hasDiscount && (
+                <>
+                  <tr className="border-t border-line text-muted">
+                    <td colSpan={4} className="px-3 py-2 text-right">
+                      Subtotal
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">{money(total + discount, currency)}</td>
+                    {canDelete && several && <td />}
+                  </tr>
+                  <tr className="text-muted">
+                    <td colSpan={4} className="px-3 py-2 text-right">
+                      Discount
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">−{money(discount, currency)}</td>
+                    {canDelete && several && <td />}
+                  </tr>
+                </>
               )}
               <tr className="border-t border-line font-semibold">
                 <td colSpan={hasDelivery ? 5 : 4} className="px-3 py-2 text-right">

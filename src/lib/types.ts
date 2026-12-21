@@ -87,7 +87,12 @@ export interface Transaction {
    * included in `amount`, so a unit's final cost is `amount / quantity`.
    */
   delivery?: number;
-  /** quantity × unitPrice (+ delivery), always positive */
+  /**
+   * This line's share of a sale's discount (see lib/restock.ts). It is already taken
+   * off `amount`.
+   */
+  discount?: number;
+  /** quantity × unitPrice (+ delivery − discount), never negative */
   amount: number;
   /** Restock lines that arrived in one delivery share this id. */
   batchId?: string;

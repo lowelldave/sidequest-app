@@ -216,7 +216,8 @@ export async function downloadInvoice(txs: Transaction[], toys: Toy[], currency:
     text(String(tx.quantity), qtyX, rowTop, { size: 10.5, align: "right" });
     text(formatAmount(tx.unitPrice, currency), priceX, rowTop, { size: 10.5, align: "right" });
     if (hasDelivery) text(formatAmount(delivery, currency), deliveryX, rowTop, { size: 10.5, align: "right" });
-    text(formatAmount(tx.amount, currency), amountX, rowTop, { size: 10.5, align: "right" });
+    // Each line shows its full price; the discount is taken off once, under the table.
+    text(formatAmount(tx.amount + (tx.discount ?? 0), currency), amountX, rowTop, { size: 10.5, align: "right" });
 
     y += 6;
     if (index < txs.length - 1) {
@@ -236,8 +237,10 @@ export async function downloadInvoice(txs: Transaction[], toys: Toy[], currency:
   const total = txs.reduce((sum, t) => sum + t.amount, 0);
   const deliveryTotal = txs.reduce((sum, t) => sum + (t.delivery ?? 0), 0);
   const itemsTotal = total - deliveryTotal;
+  const discountTotal = txs.reduce((sum, t) => sum + (t.discount ?? 0), 0);
+  const hasDiscount = discountTotal > 0;
   const labelX = right - 70;
-  if (y + (hasDelivery ? 34 : 18) > bottomLimit + 12) {
+  if (y + (hasDelivery || hasDiscount ? 34 : 18) > bottomLimit + 12) {
     doc.addPage();
     y = 20;
   }
@@ -248,6 +251,17 @@ export async function downloadInvoice(txs: Transaction[], toys: Toy[], currency:
     y += 6;
     text("Delivery cost", labelX, y, { size: 10, color: muted });
     text(formatAmount(deliveryTotal, currency), amountX, y, { size: 10, align: "right" });
+    y += 4;
+    doc.setDrawColor(...rule);
+    doc.line(labelX, y, right, y);
+    y += 7;
+  }
+  if (hasDiscount) {
+    text("Subtotal", labelX, y, { size: 10, color: muted });
+    text(formatAmount(total + discountTotal, currency), amountX, y, { size: 10, align: "right" });
+    y += 6;
+    text("Discount", labelX, y, { size: 10, color: muted });
+    text(`-${formatAmount(discountTotal, currency)}`, amountX, y, { size: 10, align: "right" });
     y += 4;
     doc.setDrawColor(...rule);
     doc.line(labelX, y, right, y);
